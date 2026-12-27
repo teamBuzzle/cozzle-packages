@@ -1,0 +1,35 @@
+# Installs cozzle from the live repositories on each supported system. Run it by hand after a key change or a change of
+# the site. It has no access to the signing key.
+name: Check install
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:24.04", "ubuntu:26.04", "debian:13", "fedora:44", "fedora:latest"]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    timeout-minutes: 15
+    steps:
+      - name: Install with apt
+        if: ${{ !startsWith(matrix.image, 'fedora') }}
+        shell: bash
+        run: |
+          set -e; export DEBIAN_FRONTEND=noninteractive; apt-get update -qq >/dev/null 2>&1; apt-get install -y -qq curl ca-certificates >/dev/null 2>&1
+          install -d -m 0755 /etc/apt/keyrings; curl -fsSL https://teambuzzle.github.io/cozzle-packages/cozzle.asc > /etc/apt/keyrings/cozzle.asc
+          printf 'Types: deb\nURIs: https://teambuzzle.github.io/cozzle-packages/apt\nSuites: stable\nComponents: main\nSigned-By: /etc/apt/keyrings/cozzle.asc\n' > /etc/apt/sources.list.d/cozzle.sources
+          apt-get update 2>&1 | grep -iE 'cozzle|^E|^W' || true; apt-get install -y -qq cozzle >/tmp/i.log 2>&1 || { tail -5 /tmp/i.log; exit 1; }
+          dpkg-query -W cozzle; cozzle --version 2>&1 | head -1; ldd $(readlink -f $(command -v cozzle)) 2>/dev/null | grep -c 'not found' || true
+      - name: Install with dnf
+        if: ${{ startsWith(matrix.image, 'fedora') }}
+        shell: bash
+        run: |
+          set -e; curl -fsSL https://teambuzzle.github.io/cozzle-packages/rpm/cozzle.repo > /etc/yum.repos.d/cozzle.repo; cat /etc/yum.repos.d/cozzle.repo
+          dnf install -y cozzle >/tmp/i.log 2>&1 || { tail -8 /tmp/i.log; exit 1; }; grep -iE 'fingerprint|userid' /tmp/i.log | sort -u; rpm -q cozzle; cozzle --version 2>&1 | head -1
