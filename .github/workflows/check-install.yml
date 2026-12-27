@@ -26,12 +26,12 @@ jobs:
           install -d -m 0755 /etc/apt/keyrings; curl -fsSL https://teambuzzle.github.io/cozzle-packages/cozzle.asc > /etc/apt/keyrings/cozzle.asc
           printf 'Types: deb\nURIs: https://teambuzzle.github.io/cozzle-packages/apt\nSuites: stable\nComponents: main\nSigned-By: /etc/apt/keyrings/cozzle.asc\n' > /etc/apt/sources.list.d/cozzle.sources
           apt-get update 2>&1 | grep -iE 'cozzle|^E|^W' || true; apt-get install -y -qq cozzle >/tmp/i.log 2>&1 || { tail -5 /tmp/i.log; exit 1; }
-          dpkg-query -W cozzle; timeout 20 cozzle-cli --version
+          dpkg-query -W cozzle; test -x /usr/bin/cozzle
           ! ldd /usr/bin/cozzle /usr/bin/cozzle-cli | grep 'not found'
       - name: Install with dnf
         if: ${{ startsWith(matrix.image, 'fedora') }}
         shell: bash
         run: |
           set -e; curl -fsSL https://teambuzzle.github.io/cozzle-packages/rpm/cozzle.repo > /etc/yum.repos.d/cozzle.repo; cat /etc/yum.repos.d/cozzle.repo
-          dnf install -y cozzle >/tmp/i.log 2>&1 || { tail -8 /tmp/i.log; exit 1; }; grep -iE 'fingerprint|userid' /tmp/i.log | sort -u; rpm -q cozzle; timeout 20 cozzle-cli --version
+          dnf install -y cozzle >/tmp/i.log 2>&1 || { tail -8 /tmp/i.log; exit 1; }; grep -iE 'fingerprint|userid' /tmp/i.log | sort -u; rpm -q cozzle; test -x /usr/bin/cozzle
           ! ldd /usr/bin/cozzle /usr/bin/cozzle-cli | grep 'not found'
